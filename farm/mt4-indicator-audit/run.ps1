@@ -223,7 +223,7 @@ function Dump-UI($items, $stage) {
   foreach ($el in $items) {
     try {
       $n = $el.Current.Name; $t = $el.Current.ControlType.ProgrammaticName; $c = $el.Current.ClassName; $en = $el.Current.IsEnabled
-      if ($n -or $t -match 'Button|Edit|CheckBox|ComboBox|ListItem') {
+      if ($t -match 'Button|Edit|CheckBox|ComboBox|RadioButton|Window' -or $n -match '(?i)account|demo|server|login|password|e-?mail|phone|personal|next|finish|name') {
         $safe = $n
         if ($safe -match '(?i)password') { $safe = ($safe -replace '(?i)(password\s*[:=]?\s*)\S+', '$1***') }
         Log "  UI $t class=$c enabled=$en name='$safe'"
@@ -275,7 +275,16 @@ for ($step = 1; $step -le 16; $step++) {
   $byName = { param($rx, $typeRx) $items | Where-Object { try { $_.Current.Name -match $rx -and (-not $typeRx -or $_.Current.ControlType.ProgrammaticName -match $typeRx) -and $_.Current.IsEnabled } catch { $false } } | Select-Object -First 1 }
   $serverItem = & $byName 'MetaQuotes-Demo' 'ListItem|Text|TreeItem'
   $edits = @($items | Where-Object { try { $_.Current.ControlType.ProgrammaticName -match 'Edit' -and $_.Current.IsEnabled } catch { $false } })
-  $hasForm = ($items | Where-Object { try { $_.Current.Name -match '(?i)^e-?mail$|^phone$|personal details' } catch { $false } }).Count -gt 0
+  $hasForm = ($items | Where-Object { try { $_.Current.Name -match '(?i)e-?mail|phone|personal details|full name' } catch { $false } }).Count -gt 0
+  $demoRadio = & $byName 'New demo account' 'RadioButton|Button'
+  if ($demoRadio) {
+    Log 'selecting New demo account radio'
+    Invoke-El $demoRadio | Out-Null; Start-Sleep -Seconds 2
+    $items2 = Get-UI $p.Id
+    $next = $items2 | Where-Object { try { $_.Current.Name -match '^Next' -and $_.Current.ControlType.ProgrammaticName -match 'Button' } catch { $false } } | Select-Object -First 1
+    if ($next) { Log "clicking Next after demo radio enabled=$($next.Current.IsEnabled)"; Invoke-El $next | Out-Null } else { Log 'Next button not found after demo radio' }
+    continue
+  }
   if ($serverItem) {
     Log 'selecting MetaQuotes-Demo server'
     Invoke-El $serverItem | Out-Null; Start-Sleep -Seconds 2

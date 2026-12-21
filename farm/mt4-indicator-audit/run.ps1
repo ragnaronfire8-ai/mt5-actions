@@ -59,8 +59,8 @@ foreach ($ind in $indicators) {
 
 # ---- install official MT4 (Exness fallback) ----
 $urls = @(
-  'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt4/mt4setup.exe',
-  'https://download.mql5.com/cdn/web/exness.technologies.ltd/mt4/exness4setup.exe'
+  'https://download.mql5.com/cdn/web/exness.technologies.ltd/mt4/exness4setup.exe',
+  'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt4/mt4setup.exe'
 )
 $terminal = $null
 foreach ($u in $urls) {
@@ -70,7 +70,15 @@ foreach ($u in $urls) {
     & curl.exe -L --fail --max-time 180 --retry 2 -o $setup $u; if ($LASTEXITCODE -ne 0) { throw "installer download failed exit=$LASTEXITCODE" }
     Log "installer bytes=$((Get-Item $setup).Length); running /auto"
     $p = Start-Process $setup -ArgumentList '/auto' -PassThru
-    if (-not $p.WaitForExit(240000)) { Log 'installer timeout; killing'; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+    $termPaths = @('C:\Program Files (x86)\MetaTrader 4\terminal.exe','C:\Program Files\MetaTrader 4\terminal.exe','C:\Program Files (x86)\Exness MetaTrader 4\terminal.exe','C:\Program Files\Exness MetaTrader 4\terminal.exe')
+    for ($wi = 0; $wi -lt 18; $wi++) {
+      Start-Sleep -Seconds 10
+      $foundTerm = $termPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+      Log "installer wait $($wi*10)s exited=$($p.HasExited) terminal_found=$([bool]$foundTerm)"
+      if ($p.HasExited) { break }
+      if ($foundTerm -and $wi -ge 3) { Log 'terminal present; stopping installer'; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; break }
+    }
+    if (-not $p.HasExited) { Log 'installer timeout 180s; killing'; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 5
     $cand = @('C:\Program Files (x86)\MetaTrader 4\terminal.exe','C:\Program Files\MetaTrader 4\terminal.exe','C:\Program Files (x86)\Exness MetaTrader 4\terminal.exe','C:\Program Files\Exness MetaTrader 4\terminal.exe') | Where-Object { Test-Path $_ } | ForEach-Object { [pscustomobject]@{FullName=$_} }
     if ($cand.Count -gt 0) { $terminal = $cand[0].FullName; break }

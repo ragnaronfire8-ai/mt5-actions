@@ -392,7 +392,7 @@ ShutdownTerminal=1
       if (-not $py) { $py = (Get-Command python3 -ErrorAction SilentlyContinue).Source }
       if ($py) {
         $out = & $py (Join-Path $auditDir 'analyze.py') $dest 2>&1 | Out-String
-        Log "analysis $label $sym $per:`n$out"
+        Log "analysis $label $sym ${per}:`n$out"
       } else { Log 'python not found; analysis skipped' }
     } else {
       Log "NO CSV for $label $sym $per"

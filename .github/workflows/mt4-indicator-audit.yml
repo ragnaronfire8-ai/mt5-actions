@@ -1,0 +1,48 @@
+name: MT4 Indicator Audit (demo, no DLL, no live trading)
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: 'Batch: 1=PHANTOM+DonForex 2=Asia/BamBooM5/Suporte 3=EMA/BOOM/MARKET 4=Arrow/Pivot/Signal/Binary861 all=1-4'
+        required: true
+        default: '1'
+        type: choice
+        options: ['1', '2', '3', '4', 'all']
+      from_date:
+        description: 'Tester from date YYYY.MM.DD'
+        required: true
+        default: '2026.12.07'
+      to_date:
+        description: 'Tester to date YYYY.MM.DD'
+        required: true
+        default: '2026.12.19'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mt4-indicator-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: MT4 audit batch ${{ inputs.batch }}
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      PACK_PASSWORD: ${{ secrets.PACK_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run MT4 indicator audit (encrypted pack, demo only)
+        shell: pwsh
+        run: ./farm/mt4-indicator-audit/run.ps1 -Batch '${{ inputs.batch }}' -FromDate '${{ inputs.from_date }}' -ToDate '${{ inputs.to_date }}'
+      - name: Upload results and redacted logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt4-indicator-audit-batch-${{ inputs.batch }}-${{ github.run_id }}
+          path: mt4-results/**
+          if-no-files-found: warn
+          retention-days: 30

@@ -22,10 +22,10 @@ function Redact([string]$s) {
   return $s
 }
 $batches = [ordered]@{
-  '1' = @(@{label='PHANTOM'; name='PHANTOM 3.0'}, @{label='DonForex'; name='DonForex Scalping Indicator'})
-  '2' = @(@{label='Asia'; name='Asia scalping'}, @{label='BamBooM5'; name='BamBoo - M5'}, @{label='SuporteResistencia'; name='SuporteResistencia'})
-  '3' = @(@{label='EMA'; name='EMA Trend'}, @{label='BOOM'; name='BOOM'}, @{label='MARKET'; name='MARKET EXPLOTION'})
-  '4' = @(@{label='Arrow'; name='Arrow Micro System'}, @{label='Pivot'; name='Pivot Zone'}, @{label='Signal'; name='Signal Arrow'}, @{label='Binary861'; name='Binary option 861'})
+  '1' = @(@{label='PHANTOM'; pattern='*PHANTOM V5'}, @{label='DonForex'; pattern='*DonForex*'})
+  '2' = @(@{label='AsiaBamBooM5'; pattern='*Asia BamBooM5*'}, @{label='SuporteResistencia'; pattern='*SuporteResistencia*'})
+  '3' = @(@{label='EMA'; pattern='EMA Crossover Signal'}, @{label='BOOM'; pattern='*BOOM BLASTER*'}, @{label='MARKET'; pattern='*MARKET KILLER*'})
+  '4' = @(@{label='Arrow'; pattern='Arrow Micro'}, @{label='Pivot'; pattern='Pivot Zone'}, @{label='Signal'; pattern='Signal'}, @{label='Binary861'; pattern='861_B-options-signals'})
 }
 $batchKeys = if ($Batch -eq 'all') { @('1','2','3','4') } else { @($Batch) }
 $indicators = @()
@@ -53,8 +53,8 @@ Log "pack inventory: ex4=$($ex4.Count) tpl=$($tpl.Count) dll=$($dll.Count)"
 $ex4 | ForEach-Object { Log "  ex4: $($_.Name)" }
 if ($dll.Count -gt 0) { throw 'DLL found in pack; aborting (no DLL execution allowed)' }
 foreach ($ind in $indicators) {
-  $f = $ex4 | Where-Object { $_.BaseName -eq $ind.name } | Select-Object -First 1
-  if (-not $f) { Log "WARNING indicator file missing for $($ind.label): $($ind.name).ex4" } else { $ind.path = $f.FullName }
+  $f = $ex4 | Where-Object { $_.BaseName -like $ind.pattern } | Sort-Object { $_.BaseName.Length } -Descending | Select-Object -First 1
+  if (-not $f) { Log "WARNING indicator file missing for $($ind.label): pattern $($ind.pattern)" } else { $ind.path = $f.FullName; $ind.name = $f.BaseName; Log "matched $($ind.label) -> $($f.Name)" }
 }
 
 # ---- install official MT4 (Exness fallback) ----

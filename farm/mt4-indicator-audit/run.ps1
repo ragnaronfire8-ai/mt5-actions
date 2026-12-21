@@ -14,7 +14,7 @@ $logFile = Join-Path $results 'run-log.txt'
 $script:demoLogin = ''
 $script:demoPassword = ''
 $script:demoServer = ''
-function Log($m) { $line = "[$(Get-Date -Format 'HH:mm:ss')] $m"; Write-Host $line; Add-Content -Path $logFile -Value $line }
+function Log($m) { $line = "[$(Get-Date -Format 'HH:mm:ss')] $m"; [Console]::Out.WriteLine($line); [Console]::Out.Flush(); Add-Content -Path $logFile -Value $line }
 function Redact([string]$s) {
   if ($env:PACK_PASSWORD) { $s = $s.Replace($env:PACK_PASSWORD, '***') }
   if ($script:demoPassword) { $s = $s.Replace($script:demoPassword, '***') }
@@ -44,7 +44,7 @@ if (-not $openssl) { throw 'openssl not found on runner' }
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $zip)) { throw 'pack decryption failed' }
 Log "pack decrypted in runner: zip_bytes=$((Get-Item $zip).Length)"
 $pack = Join-Path $work 'pack'
-Expand-Archive -Path $zip -DestinationPath $pack -Force
+New-Item -ItemType Directory -Force -Path $pack | Out-Null; Log 'extracting pack with tar'; & tar.exe -xf $zip -C $pack; Log "tar exit=$LASTEXITCODE"; if ($LASTEXITCODE -ne 0) { throw 'pack extraction failed' }
 Remove-Item $zip -Force
 $ex4 = @(Get-ChildItem $pack -Recurse -Filter '*.ex4')
 $tpl = @(Get-ChildItem $pack -Recurse -Filter '*.tpl')
@@ -67,12 +67,12 @@ foreach ($u in $urls) {
   try {
     $setup = Join-Path $work 'mt4setup.exe'
     Log "downloading MT4 installer: $u"
-    Invoke-WebRequest -Uri $u -OutFile $setup -UseBasicParsing -TimeoutSec 300
+    & curl.exe -L --fail --max-time 180 --retry 2 -o $setup $u; if ($LASTEXITCODE -ne 0) { throw "installer download failed exit=$LASTEXITCODE" }
     Log "installer bytes=$((Get-Item $setup).Length); running /auto"
     $p = Start-Process $setup -ArgumentList '/auto' -PassThru
     if (-not $p.WaitForExit(240000)) { Log 'installer timeout; killing'; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 5
-    $cand = @(Get-ChildItem 'C:\Program Files (x86)', 'C:\Program Files' -Recurse -Filter 'terminal.exe' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'MetaTrader 4|Exness' })
+    $cand = @('C:\Program Files (x86)\MetaTrader 4\terminal.exe','C:\Program Files\MetaTrader 4\terminal.exe','C:\Program Files (x86)\Exness MetaTrader 4\terminal.exe','C:\Program Files\Exness MetaTrader 4\terminal.exe') | Where-Object { Test-Path $_ } | ForEach-Object { [pscustomobject]@{FullName=$_} }
     if ($cand.Count -gt 0) { $terminal = $cand[0].FullName; break }
     Log 'terminal.exe not found after this installer'
   } catch { Log "installer failed: $($_.Exception.Message)" }
@@ -149,7 +149,7 @@ $eaPath = Join-Path $expDir 'ProbeEA.mq4'
 Set-Content -Path $eaPath -Value $ea -Encoding ASCII
 $metaeditor = Join-Path $mt4 'metaeditor.exe'
 if (Test-Path $metaeditor) {
-  $cp = Start-Process $metaeditor -ArgumentList "/compile:`"$eaPath`"", '/log' -PassThru -Wait
+  $cp = Start-Process $metaeditor -ArgumentList "/compile:`"$eaPath`"", '/log' -PassThru; if (-not $cp.WaitForExit(120000)) { Log 'metaeditor timeout; killing'; Stop-Process -Id $cp.Id -Force -ErrorAction SilentlyContinue }
   Log "metaeditor compile exit=$($cp.ExitCode)"
 } else { Log 'metaeditor.exe not found' }
 if (-not (Test-Path (Join-Path $expDir 'ProbeEA.ex4'))) { throw 'ProbeEA.ex4 compile failed' }
